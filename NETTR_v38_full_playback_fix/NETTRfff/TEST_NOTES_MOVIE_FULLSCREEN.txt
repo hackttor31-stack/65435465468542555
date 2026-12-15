@@ -1,0 +1,69 @@
+NETTR v30 - Movie Fullscreen Test Patch
+
+Scope
+- Applies the overlay sizing fix only when the selected source is 24-HDR or 037HDD.
+- Keeps the NETTR top controls and the provider's own playback controls.
+- Uses contain behavior for the video image so it is not stretched or cropped.
+- Adds a movie-provider fit pass for 037HDD streamhls iframes and 24playerhd/streamhls video elements.
+- Adds URL-signature filtering for common ad playlist/video endpoints before they are offered to NETTR Own Player, and blocks matching requests.
+
+Validation
+- JavaScript syntax checks passed for app.js, stream_sniffer.js, and player_inject.js.
+- APK build and real playback tests were NOT run in this environment because the Android SDK is not installed here.
+- Ad filtering is signature-based. Ads stitched into the same media playlist/stream as the movie cannot be reliably separated by URL filtering alone.
+
+Build
+- Open the NETTRfff folder in Android Studio and let Gradle sync using your local Android SDK.
+- Test only the Movies tab first, with one 24-HDR title and one 037HDD title.
+
+v31 - Movie direct player (NUNG2-HDD)
+- Tapping a movie card now opens the player immediately and autoplays (no detail page). Saved position resumes automatically.
+- provider_inject.js: new nung2-hdd.com branch hides the whole website and leaves only iframe#frame fullscreen.
+- MainActivity: provider document-start script + fit script now also run on nung2-hdd.com.
+- app.js: openDramaOrPlay(); falls back to the old detail page if the player link cannot be loaded.
+- Not built/tested on a device here (no Android SDK).
+
+v32 - Poster images on phones
+- ImageCache: one timeout no longer blacklists a host (needs 4 consecutive failures, 20s); longer timeouts (8s/15s);
+  on download failure WebView loads the image itself instead of failing instantly.
+- app.js: poster retries up to 2 more times with delay before showing failed state.
+
+v33
+- CfDns.java: Cloudflare DNS-over-HTTPS (1.1.1.1/1.0.0.1, IPv4) with system-DNS fallback; used by ImageCache (posters) and WebAppInterface (site lists/details). Needs Gradle sync (okhttp + okhttp-dnsoverhttps 3.14.9). CfConn.java = small HttpURLConnection wrapper over OkHttp (OkUrlFactory does not exist in 3.14.9).
+- Series (home) tab loads automatically on start/tab open; empty tabs retry at 4s and 10s.
+- Card source badges: AnimeRuka -> RK, FairyAnime -> FY (Anime-Waku -> AW).
+- Not built here (no Android SDK / Maven access); CfDns type-checked against stubs only.
+
+v34 - Skin mode (series): web player plays by itself, NETTR control bar drawn over the site's <video>
+- Default now OFF for the old stream-extraction player (localStorage nettr_own_player_v2). Button on the player top bar:
+  "🎬ครอบ" = skin mode (new, default) / "🎬TR" = old extraction mode (previous behaviour).
+- player_inject.js: nettrSkin() - activated by message {type:'nettr_skin', on:true} from app (repeated until frame loads).
+- To fully revert: install v33b, or press the 🎬 button to switch back to extraction mode.
+- Tested with a mock page (Chromium): bar appears, seek +/-10, play/pause, off removes bar. Not tested on a device/real sites.
+
+v35 - Skin mode extended to cartoon (AnimeRuka / FairyAnime / Anime-Waku)
+- Control bar is pushed to the player frames repeatedly while the player is open (iframe or native provider WebView).
+- The 🎬 button on the player top bar now also shows for cartoons: "🎬ครอบ" = NETTR bar on (default), "🎬✕" = off (site buttons only). Stored in localStorage nettr_skin_anime.
+- provider_inject.js: __nettrDown also posts nettr_skin to the provider page itself.
+- Mock test (nested iframe) OK; not tested on real sites/devices.
+
+v36 - Skin bar restyled to match the NETTR app UI
+- Black gradient base, round translucent buttons with faint white border, red #E50914 accent (play button, progress fill/thumb), SVG icons (no emoji), same font stack and side margins as the top bar, small white play triangle at centre when paused, bigger buttons in TV mode (app passes tv flag).
+
+v37 - MX Player style gestures + minimal-obstruction UI
+- player_inject.js nettrSkin(): transparent gesture layer over the web <video> (appears once the main video >35s is found).
+  Double-tap left/right = -/+10s (rapid taps accumulate), tap centre = play/pause, tap left/right = show/hide bar,
+  vertical swipe left = brightness, right = volume (native via AndroidBridge), horizontal swipe = seek (full width = 180s, applied on release).
+- WebAppInterface.java: adjustBrightness / adjustVolume / resetBrightness (brightness reset to system when the player closes).
+- app.js: relays nettr_adjust -> AndroidBridge -> posts nettr_level back so the player shows the level.
+- UI diet: no dark gradients (bottom bar and app top bar); small translucent buttons; thin track; nothing dims the video.
+- Tested in Chromium with a mock page (mouse pointer events). Native brightness/volume + real sites not tested here.
+
+v38 - Gesture player confirmed on all three sources (series / cartoon / movies)
+- Movies (NUNG2-HDD, 037HDD) already receive the same nettrSkin script through the provider WebView; verified with a Chromium mock of
+  nung2 page -> iframe#frame -> streamhls frame -> <video> using the real provider_inject.js + player_inject.js:
+  double-tap +10s, centre pause/play, swipe seek, volume swipe reaches the Android bridge, turning skin off removes the layer.
+- player_inject.js: gesture layer z-index raised to 2147483500 (stays above pinned player boxes); posts nettr_skin_ready to the app when attached.
+- app.js: if a player has no gesture layer 45s after opening, shows a one-time hint "ตัวเล่นนี้ยังไม่ติดท่าทาง NETTR" (tells which source needs tuning).
+- NOT covered: the old link-extraction player (🎬TR) - its <video> lives in the app page with its own top bar and episode drawer.
+- Not built / not run on a device here (no Android SDK).
